@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	whisper "github.com/kercre123/whisper.cpp/bindings/go"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -18,6 +19,7 @@ var Name string = "whisper.cpp"
 
 var context *whisper.Context
 var params whisper.Params
+var mu sync.Mutex
 
 func padPCM(data []byte) []byte {
 	const sampleRate = 16000
@@ -100,6 +102,8 @@ func STT(req sr.SpeechRequest) (string, error) {
 }
 
 func process(data []float32) (string, error) {
+	mu.Lock()
+	defer mu.Unlock()
 	var transcribedText string
 	context.Whisper_full(params, data, nil, func(_ int) {
 		transcribedText = strings.TrimSpace(context.Whisper_full_get_segment_text(0))

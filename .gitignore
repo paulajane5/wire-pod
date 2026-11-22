@@ -42,3 +42,6 @@
 /whisper.cpp
 .DS_Store
 /chipper/openaiChats.json
+/chipper/server.crt
+/chipper/server.key
+/chipper/*.bak

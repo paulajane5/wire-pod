@@ -239,7 +239,7 @@ func ChangeGUIDInIni(esn string) {
 		}
 		matched := false
 		for _, section := range userIniData.Sections() {
-			if strings.EqualFold(section.Name(), esn) {
+			if strings.EqualFold(section.Name(), robot.Esn) {
 				matched = true
 				section.Key("ip").SetValue(robot.IPAddress)
 				if robot.GUID == "" {
@@ -250,7 +250,7 @@ func ChangeGUIDInIni(esn string) {
 			}
 		}
 		if !matched {
-			logger.Println("Bot is not in sdk_config.ini. Clear your bot's userdata and try authenticating again to create it.")
+			logger.Println("Bot " + robot.Esn + " is not in sdk_config.ini. Clear your bot's userdata and try authenticating again to create it.")
 		}
 	}
 	userIniData.SaveTo(vars.SDKIniPath + "sdk_config.ini")
