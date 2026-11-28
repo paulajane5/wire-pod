@@ -194,6 +194,21 @@
             Home</button>
         </div>
         <hr class="small-hr">
+        <h3 class="center">Say Text</h3>
+        <p class="center">Make Vector speak in his robotic voice</p>
+        <div class="center">
+          <input class="tinput" type="text" id="actionSayTextInput" placeholder="Enter text for Vector to say" style="margin-bottom: 8px; width: 80%; max-width: 400px;" onkeydown="if(event.key==='Enter') sendActionSayText()" />
+          <br>
+          <button onclick="sendActionSayText()">Speak</button>
+        </div>
+        <hr class="small-hr">
+        <h3 class="center">Battery Status</h3>
+        <p class="center">Check battery voltage and charging state on-demand</p>
+        <div id="actionBatteryStatus" class="center" style="margin-bottom: 8px; font-size: 1.1em;"></div>
+        <div class="center">
+          <button onclick="checkActionBattery()">Check Battery</button>
+        </div>
+        <hr class="small-hr">
         <h3 class="center">Trigger Hey Vector</h3>
         <p class="center">Trigger the "Hey Vector" wakeword remotely</p>
         <p class="center">(Only Dev firmware and 2.0.1.6085ep or later)</p>

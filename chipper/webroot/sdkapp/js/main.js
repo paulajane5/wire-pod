@@ -206,6 +206,59 @@ function sendForm(formURL) {
   };
 }
 
+function sendActionSayText() {
+  const input = document.getElementById("actionSayTextInput");
+  if (!input || !input.value.trim()) {
+    alert("Please enter text for Vector to say");
+    return;
+  }
+  const text = input.value.trim();
+  sendForm("/api-sdk/say_text?text=" + encodeURIComponent(text));
+  input.value = "";
+}
+
+function checkActionBattery() {
+  const statusEl = document.getElementById("actionBatteryStatus");
+  if (statusEl) {
+    statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking battery...';
+    statusEl.style.color = "";
+  }
+  fetch("/api-sdk/get_battery?serial=" + encodeURIComponent(esn))
+    .then((r) => {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    })
+    .then((data) => {
+      let icon = "fa-battery-full";
+      let levelText = "Full";
+      let color = "#4caf50";
+      if (data.is_on_charger_platform) {
+        icon = "fa-bolt";
+        levelText = "Charging";
+        color = "#4caf50";
+      } else if (data.battery_level === 1) {
+        icon = "fa-battery-quarter";
+        levelText = "Low";
+        color = "#ef5350";
+      } else if (data.battery_level === 2) {
+        icon = "fa-battery-half";
+        levelText = "Nominal";
+        color = "#ffb74d";
+      }
+      const volts = data.battery_volts ? " (" + data.battery_volts.toFixed(2) + "V)" : "";
+      if (statusEl) {
+        statusEl.style.color = color;
+        statusEl.innerHTML = `<i class="fa-solid ${icon}"></i> <strong>${levelText}</strong>${volts}`;
+      }
+    })
+    .catch((err) => {
+      if (statusEl) {
+        statusEl.style.color = "#ef5350";
+        statusEl.textContent = "Battery check failed: " + err.message;
+      }
+    });
+}
+
 function getPhotos() {
   photoSection = document.getElementById("photoSection");
   let xhr = new XMLHttpRequest();

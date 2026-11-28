@@ -297,18 +297,19 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/say_text":
-		if len([]rune(r.FormValue("text"))) >= 600 {
+		text := r.FormValue("text")
+		if len([]rune(text)) >= 600 {
 			fmt.Fprint(w, "error: text is too long")
 			return
 		}
-		robot.Conn.SayText(
-			ctx,
-			&vectorpb.SayTextRequest{
-				DurationScalar: 1,
-				UseVectorVoice: true,
-				Text:           r.FormValue("text"),
-			},
-		)
+		if text == "" {
+			fmt.Fprint(w, "error: text is required")
+			return
+		}
+		if err := sayText(robotObj, text); err != nil {
+			fmt.Fprint(w, "error: "+err.Error())
+			return
+		}
 		fmt.Fprintf(w, "success")
 		return
 	case r.URL.Path == "/api-sdk/move_wheels":

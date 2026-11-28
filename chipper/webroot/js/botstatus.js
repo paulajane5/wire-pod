@@ -183,6 +183,69 @@ function sendBotIntent(esn, intent) {
   });
 }
 
+function sendBotSayText(esn, text, chip) {
+  const statusEl = chip ? chip.querySelector(".botChipStatus") : null;
+  const prevStatus = statusEl ? statusEl.textContent : "";
+  if (statusEl) {
+    statusEl.innerHTML = '<i class="fa-solid fa-volume-high"></i> speaking...';
+  }
+  const params = new URLSearchParams();
+  params.append("serial", esn);
+  params.append("text", text);
+  fetch("/api-sdk/say_text", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: params.toString()
+  }).then((response) => response.text()).then((data) => {
+    if (data.startsWith("error:")) {
+      alert("Unable to say text: " + data.replace(/^error:\s*/, ""));
+    }
+  }).catch((error) => {
+    console.error("Unable to say text:", error);
+    alert("Unable to say text: " + error.message);
+  }).finally(() => {
+    if (statusEl) {
+      statusEl.textContent = prevStatus;
+    }
+  });
+}
+
+function checkBotBattery(esn, batteryEl) {
+  if (!batteryEl) return;
+  batteryEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> checking...';
+  batteryEl.style.display = "";
+  fetch("/api-sdk/get_battery?serial=" + encodeURIComponent(esn))
+    .then((r) => {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    })
+    .then((data) => {
+      let icon = "fa-battery-full";
+      let levelText = "Full";
+      let color = "#4caf50";
+      if (data.is_on_charger_platform) {
+        icon = "fa-bolt";
+        levelText = "Charging";
+        color = "#4caf50";
+      } else if (data.battery_level === 1) {
+        icon = "fa-battery-quarter";
+        levelText = "Low";
+        color = "#ef5350";
+      } else if (data.battery_level === 2) {
+        icon = "fa-battery-half";
+        levelText = "Nominal";
+        color = "#ffb74d";
+      }
+      const volts = data.battery_volts ? " (" + data.battery_volts.toFixed(2) + "V)" : "";
+      batteryEl.style.color = color;
+      batteryEl.innerHTML = `<i class="fa-solid ${icon}"></i> ${levelText}${volts}`;
+    })
+    .catch((err) => {
+      batteryEl.style.color = "#ef5350";
+      batteryEl.textContent = "Battery check failed";
+    });
+}
+
 function makeBotChip(bot) {
   const chip = document.createElement("div");
   chip.className = "botChip";
@@ -192,6 +255,12 @@ function makeBotChip(bot) {
     }
     window.location.href = "/sdkapp/settings.html?serial=" + encodeURIComponent(bot.esn);
   };
+
+  const batteryText = document.createElement("span");
+  batteryText.className = "botChipBattery";
+  batteryText.style.fontSize = "0.75em";
+  batteryText.style.display = "none";
+  batteryText.style.marginTop = "2px";
 
   const menuButton = document.createElement("div");
   menuButton.className = "botMenuButton";
@@ -231,6 +300,15 @@ function makeBotChip(bot) {
   }));
   menuButtons.appendChild(makeMenuAction("botFetchCubeBtn", "Fetch cube", "fa-cube", function() {
     sendBotIntent(bot.esn, "intent_imperative_fetchcube");
+  }));
+  menuButtons.appendChild(makeMenuAction("botSayTextBtn", "Say text", "fa-comment-dots", function() {
+    const text = prompt("Enter text for " + (bot.name || bot.esn) + " to speak:");
+    if (text && text.trim() !== "") {
+      sendBotSayText(bot.esn, text.trim(), chip);
+    }
+  }));
+  menuButtons.appendChild(makeMenuAction("botBatteryBtn", "Check battery", "fa-battery-half", function() {
+    checkBotBattery(bot.esn, batteryText);
   }));
 
   const divider = document.createElement("div");
@@ -306,10 +384,11 @@ function makeBotChip(bot) {
   statusText.className = "botChipStatus";
   text.appendChild(name);
   text.appendChild(statusText);
+  text.appendChild(batteryText);
   chip.appendChild(text);
 
   botStats.appendChild(chip);
-  return { chip, face, name, statusText, face_url: "" };
+  return { chip, face, name, statusText, batteryText, face_url: "" };
 }
 
 function updateBotChip(c, bot) {
@@ -318,6 +397,9 @@ function updateBotChip(c, bot) {
   c.chip.title = "ESN: " + bot.esn + (bot.ip_address ? "\nIP: " + bot.ip_address : "");
   c.chip.classList.toggle("active", bot.active);
   c.statusText.textContent = bot.active ? "active" : lastSeenText(bot.seconds_since_seen);
+  if (!bot.active && c.batteryText) {
+    c.batteryText.style.display = "none";
+  }
   const faceUrl = "url(/assets/" + (bot.active ? activeFace() : "wififace.gif") + ")";
   if (c.face_url !== faceUrl) {
     c.face.style.backgroundImage = faceUrl;

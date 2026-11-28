@@ -4,6 +4,23 @@
 
 It allows voice commands to work with any Vector 1.0 or 2.0 for no fee, including regular production robots.
 
+## Fork Features & Improvements
+
+This fork (`paulajane5/wire-pod`) includes enhancements for multi-robot environments, robotics UI, and embedded stability:
+
+1. **Multi-Bot INI Coexistence (`token.go`):**
+   - Fixed a loop variable bug in `ChangeGUIDInIni` where iterating over authenticated robots clobbered INI entries in multi-robot setups. Multiple Vector 2.0 robots now coexist seamlessly without credential collisions.
+2. **On-Demand Safe Battery Telemetry (`botstatus.js` & `server.go`):**
+   - Added an on-demand **Check Battery** action to the dashboard bot menu and robot settings page.
+   - Designed to avoid battery drain: does not use continuous background polling loops, preserving Vector's 802.11 DTIM Wi-Fi power-save sleep cycles and avoiding locked gRPC sessions.
+   - Displays live voltage, nominal/low state, and charger platform status with color-coded badges.
+3. **Say Text with Automated Behavior Control (`bcassume.go` & `server.go`):**
+   - Vector's internal `vic-engine` strictly requires active Behavior Control before executing `SayText` requests.
+   - Refactored `/api-sdk/say_text` to automatically negotiate `OVERRIDE_BEHAVIORS` behavior control, deliver speech in Vector's native robotic voice, and immediately release control back to autonomous exploration.
+   - Accessible directly from the dashboard 3-dot menu and robot configuration Quick Actions.
+4. **Whisper.CPP Concurrency Mutex (`WhisperCpp.go`):**
+   - Added thread synchronization around `Whisper_full` to prevent race conditions during rapid or overlapping voice prompts.
+
 ## Installation
 
 The installation guide exists on the wiki: [Installation guide](https://github.com/kercre123/wire-pod/wiki/Installation)
