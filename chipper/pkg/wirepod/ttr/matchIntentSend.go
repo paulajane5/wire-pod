@@ -16,7 +16,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 )
 
-const customIntentExecTimeout = 30 * time.Second
+const customIntentExecTimeout = 60 * time.Second
 
 type systemIntentResponseStruct struct {
 	Status       string `json:"status"`
@@ -143,27 +143,49 @@ func customIntentHandler(req interface{}, voiceText string, botSerial string) bo
 						}
 						args = append(args, arg)
 					}
-					var out bytes.Buffer
-					if c.Exec != "" {
-						logger.Println("Bot " + botSerial + " Executing: " + c.Exec + " " + strings.Join(args, " "))
-						ctx, cancel := context.WithTimeout(context.Background(), customIntentExecTimeout)
-						customIntentExec := exec.CommandContext(ctx, c.Exec, args...)
-						customIntentExec.WaitDelay = 2 * time.Second
-						var stderr bytes.Buffer
-						customIntentExec.Stdout = &out
-						customIntentExec.Stderr = &stderr
-						err := customIntentExec.Run()
-						cancel()
-						if ctx.Err() == context.DeadlineExceeded {
-							logger.Println("Bot " + botSerial + " Custom Intent Exec timed out after " + customIntentExecTimeout.String())
-						} else if err != nil {
-							fmt.Println(fmt.Sprint(err) + ": " + stderr.String())
+					if !c.IsSystemIntent {
+						// Return intent immediately so Vector acknowledges and never times out with broken cloud
+						IntentPass(req, c.Intent, voiceText, intentParams, isParam)
+						successMatched = true
+						if c.Exec != "" {
+							go func() {
+								logger.Println("Bot " + botSerial + " Executing: " + c.Exec + " " + strings.Join(args, " "))
+								ctx, cancel := context.WithTimeout(context.Background(), customIntentExecTimeout)
+								defer cancel()
+								customIntentExec := exec.CommandContext(ctx, c.Exec, args...)
+								customIntentExec.WaitDelay = 2 * time.Second
+								var out, stderr bytes.Buffer
+								customIntentExec.Stdout = &out
+								customIntentExec.Stderr = &stderr
+								err := customIntentExec.Run()
+								if ctx.Err() == context.DeadlineExceeded {
+									logger.Println("Bot " + botSerial + " Custom Intent Exec timed out after " + customIntentExecTimeout.String())
+								} else if err != nil {
+									logger.Println("Bot " + botSerial + " Custom Intent Exec error: " + fmt.Sprint(err) + ": " + stderr.String())
+								}
+								logger.Println("Bot " + botSerial + " Custom Intent Exec Output: " + strings.TrimSpace(out.String()))
+							}()
 						}
-						logger.Println("Bot " + botSerial + " Custom Intent Exec Output: " + strings.TrimSpace(out.String()))
-					}
-
-					if c.IsSystemIntent {
-						// A system intent returns its output in json format
+					} else {
+						// System intents wait synchronously for JSON return
+						var out bytes.Buffer
+						if c.Exec != "" {
+							logger.Println("Bot " + botSerial + " Executing: " + c.Exec + " " + strings.Join(args, " "))
+							ctx, cancel := context.WithTimeout(context.Background(), customIntentExecTimeout)
+							customIntentExec := exec.CommandContext(ctx, c.Exec, args...)
+							customIntentExec.WaitDelay = 2 * time.Second
+							var stderr bytes.Buffer
+							customIntentExec.Stdout = &out
+							customIntentExec.Stderr = &stderr
+							err := customIntentExec.Run()
+							cancel()
+							if ctx.Err() == context.DeadlineExceeded {
+								logger.Println("Bot " + botSerial + " Custom Intent Exec timed out after " + customIntentExecTimeout.String())
+							} else if err != nil {
+								fmt.Println(fmt.Sprint(err) + ": " + stderr.String())
+							}
+							logger.Println("Bot " + botSerial + " Custom Intent Exec Output: " + strings.TrimSpace(out.String()))
+						}
 						var resp systemIntentResponseStruct
 						err := json.Unmarshal(out.Bytes(), &resp)
 						if err == nil && resp.Status == "ok" {
@@ -171,9 +193,6 @@ func customIntentHandler(req interface{}, voiceText string, botSerial string) bo
 							IntentPass(req, resp.ReturnIntent, voiceText, intentParams, isParam)
 							successMatched = true
 						}
-					} else {
-						IntentPass(req, c.Intent, voiceText, intentParams, isParam)
-						successMatched = true
 					}
 					break
 				}
